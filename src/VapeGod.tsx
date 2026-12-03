@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 /* ─────────────────────────────────────────
    Types & constants
 ───────────────────────────────────────── */
-type Phase = "idle" | "playing" | "caught" | "blinker" | "greenedout" | "cloud" | "vapegod" | "certified";
+type Phase = "idle" | "playing" | "caughtOnPress" | "caughtWhileHolding" | "blinker" | "greenedout" | "cloud" | "vapegod" | "certified";
 
 interface RewardResult {
   awarded: boolean;
@@ -43,7 +43,6 @@ export function VapeGod() {
   const [greenedOut,   setGreenedOut]   = useState(false);
   const [score,        setScore]        = useState(0);
   const [airdropCode,  setAirdropCode]  = useState("");
-  const [sessionId,    setSessionId]    = useState("");
   const [reward,       setReward]       = useState<RewardResult | null>(null);
   const [rewardLoading, setRewardLoading] = useState(false);
 
@@ -74,20 +73,21 @@ export function VapeGod() {
 
   useEffect(() => { phaseRef.current = phase; }, [phase]);
 
-  // Read potify_session_id from localStorage (shared with $POTIFY site)
-  useEffect(() => {
-    let sid = localStorage.getItem("potify_session_id");
-    if (!sid) {
-      sid = crypto.randomUUID();
-      localStorage.setItem("potify_session_id", sid);
-    }
-    setSessionId(sid);
-  }, []);
-
   // Practice only: no browser-computed score can award real community points.
 
   const dangerPos = () => greenedOutRef.current ? DANGER_POS_GREENED : DANGER_POS_NORMAL;
   const catchPos  = () => greenedOutRef.current ? CATCH_POS_GREENED  : CATCH_POS_NORMAL;
+
+  const stopAll = useCallback(() => {
+    holdRef.current = false;
+    cancelAnimationFrame(fillFrameRef.current!);
+    cancelAnimationFrame(drainFrameRef.current!);
+    cancelAnimationFrame(moveFrameRef.current!);
+    clearTimeout(scheduleRef.current);
+    clearInterval(clockRef.current);
+    fillTRef.current = drainTRef.current = moveTRef.current = 0;
+    isDangerRef.current = false;
+  }, []);
 
   const moveTeacher = useCallback((ts: number) => {
     if (!moveTRef.current) moveTRef.current = ts;
@@ -113,13 +113,11 @@ export function VapeGod() {
 
     const cp = greenedOutRef.current ? CATCH_POS_GREENED : CATCH_POS_NORMAL;
     if (holdRef.current && next >= cp && phaseRef.current === "playing") {
-      holdRef.current = false;
+      stopAll();
       setHolding(false);
       setVapeVisible(false);
-      cancelAnimationFrame(fillFrameRef.current!);
-      cancelAnimationFrame(drainFrameRef.current!);
-      phaseRef.current = "caught";
-      setPhase("caught");
+      phaseRef.current = "caughtWhileHolding";
+      setPhase("caughtWhileHolding");
       return;
     }
 
@@ -130,7 +128,7 @@ export function VapeGod() {
       return;
     }
     moveFrameRef.current = requestAnimationFrame(moveTeacher);
-  }, []);
+  }, [stopAll]);
 
   const scheduleNextMove = useCallback(() => {
     if (phaseRef.current !== "playing") return;
@@ -322,17 +320,6 @@ export function VapeGod() {
     else drainTRef.current = 0;
   }, []);
 
-  const stopAll = useCallback(() => {
-    holdRef.current = false;
-    cancelAnimationFrame(fillFrameRef.current!);
-    cancelAnimationFrame(drainFrameRef.current!);
-    cancelAnimationFrame(moveFrameRef.current!);
-    clearTimeout(scheduleRef.current);
-    clearInterval(clockRef.current);
-    fillTRef.current = drainTRef.current = moveTRef.current = 0;
-    isDangerRef.current = false;
-  }, []);
-
   const startGame = useCallback(() => {
     stopAll();
     progressRef.current = 0;
@@ -398,8 +385,8 @@ export function VapeGod() {
     if (phaseRef.current !== "playing") return;
     if (isDangerRef.current) {
       stopAll();
-      phaseRef.current = "caught";
-      setPhase("caught");
+      phaseRef.current = "caughtOnPress";
+      setPhase("caughtOnPress");
       return;
     }
     cancelAnimationFrame(drainFrameRef.current!);
@@ -450,14 +437,14 @@ export function VapeGod() {
         touchAction: "auto", pointerEvents: "auto",
       }}>
         <a
-          href="/"
+          href="https://github.com/jonathanbabec5-hash/potify-public-builds"
           style={{
             color: "#7c9cfc", fontSize: 11, letterSpacing: 1, minHeight: 44, display: "inline-flex", alignItems: "center",
             textDecoration: "none", fontWeight: 700,
             fontFamily: "system-ui, sans-serif", touchAction: "auto",
           }}
         >
-          ← POTIFY HOME
+          ← POTIFY PROJECTS
         </a>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <a
@@ -473,8 +460,8 @@ export function VapeGod() {
             LAUNCH ROOM ↗
           </a>
           <a
-            href="/green-light-pay"
-            aria-label="Green Light Pay separation notice"
+            href="https://potify-greenlight-pay.wile-e-coyot.chatgpt.site/#support"
+            aria-label="GreenLight Pay research and funding disclosure"
             style={{
               color: "#ffffffaa", fontSize: 10, letterSpacing: 0.5, minHeight: 44, display: "inline-flex", alignItems: "center",
               textDecoration: "none", fontFamily: "system-ui, sans-serif",
@@ -590,8 +577,8 @@ export function VapeGod() {
             <button onClick={startGame} style={btnStyle("#3b5bdb","#2f4ac0","#fff")}>
               🎒 Start Class
             </button>
-            <a href="/" style={{ color: "#ffffffaa", fontSize: 11, letterSpacing: 1, marginTop: 4, textDecoration: "none", fontFamily: "system-ui, sans-serif" }}>
-              ← potifywebsite.com
+            <a href="https://github.com/jonathanbabec5-hash/potify-public-builds" style={{ color: "#ffffffaa", fontSize: 11, letterSpacing: 1, marginTop: 4, textDecoration: "none", fontFamily: "system-ui, sans-serif" }}>
+              ← POTIFY projects
             </a>
           </>
         )}
@@ -630,6 +617,7 @@ export function VapeGod() {
               onPointerDown={onDown}
               onPointerUp={onUp}
               onPointerLeave={onUp}
+              onPointerCancel={onUp}
               style={{
                 ...btnStyle(
                   isDanger ? "#2a0a0a" : holding ? "#166534" : greenedOut ? "#78350f" : "#1d4ed8",
@@ -694,11 +682,13 @@ export function VapeGod() {
         </Modal>
       )}
 
-      {phase === "caught" && (
+      {(phase === "caughtOnPress" || phase === "caughtWhileHolding") && (
         <Modal light>
           <div style={{ fontSize: 52 }}>😬</div>
           <div style={{ fontSize: 28, fontWeight: 900, color: "#dc2626", letterSpacing: 1, marginTop: 8 }}>BUSTED!</div>
-          <div style={{ fontSize: 13, color: "#777", marginTop: 4 }}>Teacher caught you.</div>
+          <div style={{ fontSize: 13, color: "#777", marginTop: 4 }}>{phase === "caughtOnPress"
+            ? "You pressed while the danger warning was on. Wait for it to clear before pressing."
+            : "You were still holding when the teacher reached you. Release as soon as the danger warning appears."}</div>
           <button onClick={reset} style={{ ...btnStyle("#dc2626","#b91c1c","#fff"), marginTop: 20 }}>
             Try Again
           </button>
@@ -731,8 +721,8 @@ export function VapeGod() {
           <button onClick={reset} style={{ ...btnStyle("#1d4ed8","#1e40af","#fff"), marginTop: 16 }}>
             Play Again
           </button>
-          <a href="/" style={{ color: "#4ade8055", fontSize: 11, letterSpacing: 1, marginTop: 8, textDecoration: "none", fontFamily: "system-ui, sans-serif" }}>
-            ← potifywebsite.com
+          <a href="https://github.com/jonathanbabec5-hash/potify-public-builds" style={{ color: "#4ade8055", fontSize: 11, letterSpacing: 1, marginTop: 8, textDecoration: "none", fontFamily: "system-ui, sans-serif" }}>
+            ← POTIFY projects
           </a>
         </Modal>
       )}
@@ -765,8 +755,8 @@ export function VapeGod() {
           <button onClick={reset} style={{ ...btnStyle("#78350f","#92400e","#fff"), marginTop: 16 }}>
             Play Again
           </button>
-          <a href="/" style={{ color: "#fb923c55", fontSize: 11, letterSpacing: 1, marginTop: 8, textDecoration: "none", fontFamily: "system-ui, sans-serif" }}>
-            ← potifywebsite.com
+          <a href="https://github.com/jonathanbabec5-hash/potify-public-builds" style={{ color: "#fb923c55", fontSize: 11, letterSpacing: 1, marginTop: 8, textDecoration: "none", fontFamily: "system-ui, sans-serif" }}>
+            ← POTIFY projects
           </a>
         </Modal>
       )}
