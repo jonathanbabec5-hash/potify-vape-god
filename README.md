@@ -4,7 +4,7 @@
 
 | If you are… | Start here | Try this |
 | --- | --- | --- |
-| A player | [Run the game locally](#setup-and-usage) | Try a practice round and note which controls are clear. |
+| A player | [Play a practice round](https://potify-launch-room.wile-e-coyot.chatgpt.site/vape-god/) | Start Class, try the controls and read the tip if the teacher catches you. |
 | A game developer | [Explore the game client](src/VapeGod.tsx) | Follow the clock and input state. |
 | A reviewer | [Inspect the reward route](reference/reward-route.ts) | Check the disabled reward behavior for this website revision. |
 
